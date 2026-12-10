@@ -481,7 +481,8 @@
         var line = lines[j]
           .replace(/^\s*[-*+]\s+/, '')
           .replace(/^#{1,6}\s*/, '')
-          .replace(/[*_`>]/g, '')
+          .replace(/^>\s*/, '')
+          .replace(/[*_`]/g, '')
           .trim();
         if (!line) continue;
         chars += line.length;
@@ -521,4 +522,4 @@
 </script>
 
 </body>
-  </html>
+      </html>
