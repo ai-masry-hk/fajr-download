@@ -129,6 +129,19 @@
   h3.sub::before{content:"";width:18px;height:2px;background:var(--gold-bright);border-radius:2px;flex:none}
   .lead{margin:0;font-size:16.5px;line-height:1.95;color:var(--ink-soft)}
 
+  [hidden]{display:none!important}
+  /* what's new, filled from the release body */
+  .notes{margin:18px 0 0}
+  .notes ul{list-style:none;margin:0;padding:0}
+  .notes li{
+    position:relative;padding:0 22px 0 0;margin:0 0 12px;
+    font-size:15.5px;line-height:1.9;color:var(--ink-soft);text-wrap:pretty;
+  }
+  .notes li::before{
+    content:"";position:absolute;right:2px;top:12px;width:7px;height:7px;border-radius:50%;
+    background:var(--gold-bright);
+  }
+
   /* feature cards */
   .cards{display:grid;gap:14px;margin-top:26px}
   .card{
@@ -339,6 +352,21 @@
     </div>
   </section>
 
+  <!-- ══════════════════════════════════════════════════════════════════
+       WHAT'S NEW — filled from the body of the newest GitHub release.
+       It starts hidden and only appears when that body carries notes written
+       in Arabic for the same version the page shows. No body, no network, a
+       rate limited API or a version that disagrees: the section never appears.
+       Nothing here needs editing when a version ships.
+       ══════════════════════════════════════════════════════════════════ -->
+  <section class="sec" id="whats-new" aria-labelledby="news" hidden>
+    <div class="wrap">
+      <p class="kicker">آخر تحديث</p>
+      <h2 id="news">الجديد في الإصدار</h2>
+      <div class="notes" id="notes"></div>
+    </div>
+  </section>
+
   <section class="band" aria-labelledby="how">
     <div class="wrap">
       <p class="kicker">سلسلة الخطوات</p>
@@ -415,8 +443,9 @@
 </main>
 
 <script>
-  /* The version number: the newest GitHub release decides it. The number in the
-     markup is the fallback, used when the API cannot be reached. */
+  /* The version number and the "what's new" notes both come from the newest
+     GitHub release. Everything written in the markup is the fallback: if the
+     API is slow, rate limited or unreachable, the page keeps what is here. */
   (function () {
     var slots = document.querySelectorAll('[data-version]');
     function paint(v, src) {
@@ -431,6 +460,42 @@
       var v = String(tag || '').replace(/^v/i, '').split('-')[0];
       return /^\d+(\.\d+)+$/.test(v) ? v : '';
     };
+    var shown = slots.length ? slots[0].textContent.trim() : '';
+
+    /* The release notes: text only, one bullet per line, never HTML from the
+       release body. The section stays hidden unless the notes are Arabic and
+       agree with the version the page shows. */
+    function showNotes(body, version) {
+      var box = document.getElementById('notes');
+      var sec = document.getElementById('whats-new');
+      if (!box || !sec || box.children.length) return;
+      var text = String(body || '').trim();
+      if (!text) return;
+      if (!/[\u0600-\u06FF]/.test(text)) return;
+      var tokens = text.match(/\b\d+\.\d+(?:\.\d+)?\b/g) || [];
+      for (var i = 0; i < tokens.length; i++) {
+        if (version && tokens[i].indexOf(version) !== 0 && version.indexOf(tokens[i]) !== 0) return;
+      }
+      var lines = text.split(/\r?\n/), ul = document.createElement('ul'), chars = 0, n = 0;
+      for (var j = 0; j < lines.length && n < 16 && chars < 2000; j++) {
+        var line = lines[j]
+          .replace(/^\s*[-*+]\s+/, '')
+          .replace(/^#{1,6}\s*/, '')
+          .replace(/[*_`>]/g, '')
+          .trim();
+        if (!line) continue;
+        chars += line.length;
+        n++;
+        var li = document.createElement('li');
+        li.textContent = line;
+        ul.appendChild(li);
+      }
+      if (!ul.children.length) return;
+      box.appendChild(ul);
+      sec.hidden = false;
+    }
+    window.fajrShowNotes = showNotes;
+
     /* Keep the visible URL identical to the button's target, whatever happens. */
     var btn = document.getElementById('dl-btn');
     var url = document.getElementById('dl-url');
@@ -446,13 +511,14 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         clearTimeout(timer);
-        if (!d || !d.tag_name) return;
-        var v = window.fajrVersionFromTag(d.tag_name);
+        if (!d) return;
+        var v = d.tag_name ? window.fajrVersionFromTag(d.tag_name) : '';
         if (v) paint(v, 'api');
+        showNotes(d.body, v || shown);
       })
       .catch(function () { clearTimeout(timer); });
   })();
 </script>
 
 </body>
-</html>
+  </html>
